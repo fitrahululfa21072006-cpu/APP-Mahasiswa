@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi QR</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+        /* Desain Glassmorphism */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 30px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            color: white;
+            text-align: center;
+        }
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            border: none;
+            outline: none;
+            font-size: 16px;
+        }
+        #reader {
+            width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            background: white;
+        }
+        .notif {
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+            font-weight: bold;
+        }
+        .sukses { background: rgba(46, 213, 115, 0.8); }
+        .gagal { background: rgba(255, 71, 87, 0.8); }
+    </style>
+</head>
+<body>
+
+    <div class="glass-panel">
+        <h2>📷 Absensi QR Code</h2>
+        
+        <select id="mata_kuliah">
+            <option value="Sistem Basis Data">Sistem Basis Data</option>
+            <option value="Pemrograman Web">Pemrograman Web</option>
+            <option value="Jaringan Komputer">Jaringan Komputer</option>
+        </select>
+
+        <div id="reader"></div>
+        
+        <div id="notif-box" class="notif"></div>
+    </div>
+
+    <script>
+        //
+        const SCRIPT_URL = " https://script.google.com/macros/s/AKfycbw-IB4Na3jxFznbjG-JvKOnFBclQSnu_j3hpaMqVkLv2g43-Tbk9IUdLgStDkQfpxb-/exec";
+        
+        const html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+        let isScanning = false; // Mencegah scan berulang (spam)
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if (isScanning) return; 
+            isScanning = true;
+
+            let nim = decodedText;
+            let matkul = document.getElementById("mata_kuliah").value;
+            let notifBox = document.getElementById("notif-box");
+
+            notifBox.style.display = "block";
+            notifBox.className = "notif";
+            notifBox.innerText = "Memproses absensi...";
+
+            // Mengirim data ke Google Sheets
+            fetch(`${SCRIPT_URL}?nim=${nim}&mata_kuliah=${matkul}`)
+                .then(response => response.json())
+                .then(data => {
+                    if(data.status === "sukses") {
+                        notifBox.className = "notif sukses";
+                        notifBox.innerText = `✅ Berhasil! Kehadiran ${data.nama} tercatat.`;
+                    } else {
+                        notifBox.className = "notif gagal";
+                        notifBox.innerText = `❌ Gagal: ${data.pesan}`;
+                    }
+                    // Jeda 3 detik sebelum bisa scan lagi
+                    setTimeout(() => { 
+                        notifBox.style.display = "none";
+                        isScanning = false; 
+                    }, 3000);
+                })
+                .catch(error => {
+                    notifBox.className = "notif gagal";
+                    notifBox.innerText = "❌ Terjadi kesalahan jaringan.";
+                    setTimeout(() => { isScanning = false; }, 3000);
+                });
+        }
+
+        html5QrcodeScanner.render(onScanSuccess);
+    </script>
+
+</body>
+</html>
